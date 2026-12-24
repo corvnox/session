@@ -1,0 +1,26 @@
+# Rust build output
+/target/
+**/target/
+**/*.rs.bk
+
+# Coverage and profiling artifacts
+/coverage/
+*.profraw
+*.profdata
+coverage.info
+
+# Editor / IDE local state
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
