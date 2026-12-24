@@ -1,9 +1,9 @@
 Corvnox Session
 Copyright (C) 2026 Corvnox Terminal contributors
 
-This workspace is licensed under the GNU General Public License, version 3
+This crate is licensed under the GNU General Public License, version 3
 or (at your option) any later version. The full license text is in LICENSE.
 
 Unless a file states otherwise, every source file carries the SPDX identifier
-`GPL-3.0-or-later`. The dev-dependency `corvnox-platform-unix` depends on
-`libc` (MIT OR Apache-2.0); see `deny.toml` for the allowed license set.
+`GPL-3.0-or-later`. The crate depends on `corvnox-platform`, which depends on
+`libc` (MIT OR Apache-2.0) on Unix; see `deny.toml` for the allowed license set.

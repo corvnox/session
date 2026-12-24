@@ -6,15 +6,13 @@ one PTY pane wired to `corvnox-kernel` for screen/parsing/modes/replies and to
 
 ## Layout (RFMT)
 
-- `crates/session/src/pane.rs` — `Pane`, bounded pending input, input methods,
-  kernel mode synchronization.
-- `crates/session/src/direct.rs` — bounded `pump`, `flush_input`, `resize`,
-  `wait`.
-- `crates/session/src/host.rs` — `SessionHost` direct-mode constructor and
-  pane ownership.
-- `crates/session/src/error.rs` — typed `SessionError`.
-- `crates/session/tests/` — replay direct contracts, blocked-PTY backpressure,
-  and shell PTY integration (input roundtrip + resize).
+- `src/pane.rs` — `Pane`, bounded pending input, input methods, kernel mode
+  synchronization.
+- `src/direct.rs` — bounded `pump`, `flush_input`, `resize`, `wait`.
+- `src/host.rs` — `SessionHost` direct-mode constructor and pane ownership.
+- `src/error.rs` — typed `SessionError`.
+- `tests/` — replay direct contracts, blocked-PTY backpressure, and shell PTY
+  integration (input roundtrip + resize).
 
 ## Build and test
 
@@ -24,9 +22,10 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Dependencies: `corvnox-kernel`, `corvnox-input`, `corvnox-pty`; dev-only
-`corvnox-platform-unix`. The workspace patches `corvnox/libs` to local path
-crates (`../libs/{types,text,vt}`) for offline builds.
+Single-crate repo: `Cargo.toml`, `src/` and `tests/` at the repository root;
+package name `corvnox-session`. Dependencies: `corvnox-kernel`, `corvnox-input`
+and `corvnox-platform` via local staging paths. The package patches
+`corvnox/libs` git dependencies to `../libs/{types,text,vt}` for offline builds.
 
 ## Documentation
 

@@ -2,7 +2,7 @@
 
 //! Direct-mode session host owning one pane for the first runtime slice.
 
-use corvnox_pty::{PtyBackend, SpawnSpec};
+use corvnox_platform::{PtyBackend, SpawnSpec};
 
 use crate::error::SessionError;
 use crate::pane::Pane;

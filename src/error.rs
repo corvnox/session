@@ -5,7 +5,7 @@
 use std::fmt;
 
 use corvnox_input::InputError;
-use corvnox_pty::PtyError;
+use corvnox_platform::PtyError;
 
 /// Error returned by session operations.
 #[derive(Debug)]

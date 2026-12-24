@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use corvnox_input::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
-use corvnox_pty::{ReplayBackend, SpawnSpec};
+use corvnox_platform::{ReplayBackend, SpawnSpec};
 use corvnox_session::SessionHost;
 
 fn host(backend: &ReplayBackend, size: (u16, u16)) -> SessionHost {
-    let spec = SpawnSpec::new("replay").size(corvnox_pty::PtySize::new(size.1, size.0));
+    let spec = SpawnSpec::new("replay").size(corvnox_platform::PtySize::new(size.1, size.0));
     SessionHost::direct(backend, spec).expect("host")
 }
 
@@ -80,8 +80,11 @@ fn resize_updates_pty_and_kernel_grid() {
     let backend = ReplayBackend::new();
     let mut host = host(&backend, (80, 24));
     host.pane_mut().resize(100, 30).expect("resize");
-    assert_eq!(backend.resizes(), vec![corvnox_pty::PtySize::new(30, 100)]);
+    assert_eq!(
+        backend.resizes(),
+        vec![corvnox_platform::PtySize::new(30, 100)]
+    );
     let size = host.pane().screen().size();
     assert_eq!((size.cols, size.rows), (100, 30));
-    assert_eq!(host.pane().size(), corvnox_pty::PtySize::new(30, 100));
+    assert_eq!(host.pane().size(), corvnox_platform::PtySize::new(30, 100));
 }

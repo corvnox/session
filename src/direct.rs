@@ -4,7 +4,7 @@
 
 use std::io;
 
-use corvnox_pty::{ExitInfo, PtyError, PtySize, ReadOutcome, WriteOutcome};
+use corvnox_platform::{ExitInfo, PtyError, PtySize, ReadOutcome, WriteOutcome};
 
 use crate::error::SessionError;
 use crate::pane::{Pane, PumpReport};

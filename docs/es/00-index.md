@@ -36,10 +36,11 @@ sesión/IPC.
 - Las respuestas de protocolo del kernel vuelven por la misma cola acotada.
 - `Pane` no depende de UI/GPU y no usa `unsafe`.
 - EOF de PTY y exit del hijo se informan por separado (`PumpReport::eof`,
-  `exit`); las pruebas PTY reales usan `corvnox-platform-unix` solo como
-  dev-dependency.
-- El workspace parchea las dependencias git de `corvnox/libs` a
+  `exit`); las pruebas PTY reales usan `UnixBackend` de `corvnox-platform`.
+- El paquete parchea las dependencias git de `corvnox/libs` a
   `../libs/{types,text,vt}` para compilar contra copias locales sin red.
+- Repo de un solo crate: `Cargo.toml`, `src/` y `tests/` en la raíz; las
+  dependencias apuntan a `../kernel`, `../input` y `../platform` en staging local.
 
 ## Compilación y pruebas
 

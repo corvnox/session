@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 
 use corvnox_input::{InputEncoder, InputModes, KeyEvent, MouseEvent};
 use corvnox_kernel::{CoreEvent, Screen, Terminal, TerminalConfig};
-use corvnox_pty::{ExitInfo, PtyHandle, PtySize};
+use corvnox_platform::{ExitInfo, PtyHandle, PtySize};
 
 use crate::error::SessionError;
 
