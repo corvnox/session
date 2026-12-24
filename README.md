@@ -11,8 +11,8 @@ one PTY pane wired to `corvnox-kernel` for screen/parsing/modes/replies and to
 - `src/direct.rs` — bounded `pump`, `flush_input`, `resize`, `wait`.
 - `src/host.rs` — `SessionHost` direct-mode constructor and pane ownership.
 - `src/error.rs` — typed `SessionError`.
-- `tests/` — replay direct contracts, blocked-PTY backpressure, and shell PTY
-  integration (input roundtrip + resize).
+- `tests/` — replay direct contracts, blocked-PTY backpressure, shell PTY
+  integration (input roundtrip + resize), and optional `less`/`vim`/`tmux`/`htop`/`fzf`/`dialog` PTY matrix tests.
 
 ## Build and test
 

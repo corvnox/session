@@ -52,7 +52,8 @@ cargo test --workspace
 
 Pruebas: salida/respuestas/modos/ratón/pegado/foco/redimensionado con replay;
 backpressure con backend bloqueado; ida y vuelta con `/bin/sh` real y
-redimensionado con sincronización.
+redimensionado con sincronización; matriz PTY para `less`, `vim`, `tmux`,
+`htop`, `fzf` y `dialog` si están instalados.
 
 ## Licencia
 
