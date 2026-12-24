@@ -47,7 +47,8 @@ cargo test --workspace
 ```
 
 Tests: replay output/replies/modes/mouse/paste/focus/resize; blocked backend
-backpressure; real `/bin/sh` input roundtrip and handshake resize.
+backpressure; real `/bin/sh` input roundtrip and handshake resize; PTY app
+matrix for `less`, `vim`, `tmux`, `htop`, `fzf` and `dialog` when installed.
 
 ## License
 
