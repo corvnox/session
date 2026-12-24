@@ -31,10 +31,12 @@ Direct-mode one-pane vertical slice, not the full session/IPC layout.
 - Kernel protocol replies are written back through the same bounded queue.
 - `Pane` has no UI/GPU dependency and no `unsafe`.
 - PTY EOF and child exit are reported separately (`PumpReport::eof`,
-  `exit`); real PTY integration tests use `corvnox-platform-unix` only in
-  dev-dependencies.
-- Workspace patches `corvnox/libs` git dependencies to `../libs/{types,text,vt}`
+  `exit`); real PTY integration tests use `UnixBackend` from `corvnox-platform`.
+- The package patches `corvnox/libs` git dependencies to `../libs/{types,text,vt}`
   so session builds against local checkouts without network access.
+- Single-crate repo: `Cargo.toml`, `src/` and `tests/` at the repository root;
+  dependencies resolve to `../kernel`, `../input` and `../platform` in local
+  staging.
 
 ## Build and test
 

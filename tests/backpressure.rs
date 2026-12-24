@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use corvnox_input::MAX_PASTE_BYTES;
-use corvnox_pty::{
+use corvnox_platform::{
     ExitInfo, PtyBackend, PtyError, PtyHandle, PtySize, ReadOutcome, SpawnSpec, WriteOutcome,
 };
 use corvnox_session::{MAX_PENDING_INPUT_BYTES, SessionError, SessionHost};

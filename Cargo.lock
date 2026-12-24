@@ -19,18 +19,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "corvnox-platform-unix"
-version = "0.1.0"
-dependencies = [
- "corvnox-pty",
- "libc",
-]
-
-[[package]]
-name = "corvnox-pty"
+name = "corvnox-platform"
 version = "0.1.0"
 dependencies = [
  "corvnox-types",
+ "libc",
 ]
 
 [[package]]
@@ -39,8 +32,7 @@ version = "0.1.0"
 dependencies = [
  "corvnox-input",
  "corvnox-kernel",
- "corvnox-platform-unix",
- "corvnox-pty",
+ "corvnox-platform",
 ]
 
 [[package]]

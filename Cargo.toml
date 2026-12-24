@@ -1,25 +1,22 @@
-[workspace]
-resolver = "3"
-members = ["crates/session"]
-
-[workspace.package]
+[package]
+name = "corvnox-session"
+description = "UI-agnostic Corvnox Terminal session host: direct PTY panes wired to kernel and input"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/corvnox/session"
 
-[workspace.dependencies]
-corvnox-kernel = { path = "../kernel" }
-corvnox-input = { path = "../input" }
-corvnox-pty = { path = "../platform/crates/pty" }
-corvnox-platform-unix = { path = "../platform/crates/platform-unix" }
-
-[workspace.lints.rust]
+[lints.rust]
 unsafe_code = "forbid"
 
-[workspace.lints.clippy]
+[lints.clippy]
 all = { level = "warn", priority = -1 }
+
+[dependencies]
+corvnox-kernel = { path = "../kernel" }
+corvnox-input = { path = "../input" }
+corvnox-platform = { path = "../platform" }
 
 [patch."https://github.com/corvnox/libs"]
 corvnox-types = { path = "../libs/types" }

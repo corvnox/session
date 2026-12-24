@@ -4,8 +4,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use corvnox_input::{KeyCode, KeyEvent};
-use corvnox_platform_unix::UnixBackend;
-use corvnox_pty::{PtySize, SpawnSpec};
+use corvnox_platform::UnixBackend;
+use corvnox_platform::{PtySize, SpawnSpec};
 use corvnox_session::{Pane, SessionHost};
 
 fn screen_contains(pane: &Pane, needle: &str) -> bool {
