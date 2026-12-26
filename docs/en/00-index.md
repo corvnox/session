@@ -14,6 +14,11 @@ Direct-mode one-pane vertical slice, not the full session/IPC layout.
 
 - `SessionHost::direct`/`spawn` creates a `Pane` from any `PtyBackend` and
   `SpawnSpec`; `pane()`, `pane_mut()`, `into_pane()` expose ownership.
+- `SessionHost::direct_with_config`/`spawn_with_config` and
+  `Pane::new_with_config` accept a kernel `TerminalConfig`; `scrollback_lines`,
+  `parser_limits` and `policy` are applied to the pane. Config `cols`/`rows`
+  are overridden by the PTY `PtySize` (each clamped to at least 1) so the PTY
+  grid and kernel screen agree; `resize` keeps the scrollback cap and policy.
 - `Pane::pump` performs one bounded pass: read available PTY output (cap
   256 KiB/pass), feed `corvnox-kernel`, sync input modes from kernel modes,
   queue/decode kernel replies as PTY input, flush pending input, poll child.
@@ -46,9 +51,11 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Tests: replay output/replies/modes/mouse/paste/focus/resize; blocked backend
-backpressure; real `/bin/sh` input roundtrip and handshake resize; PTY app
-matrix for `less`, `vim`, `tmux`, `htop`, `fzf` and `dialog` when installed.
+Tests: replay output/replies/modes/mouse/paste/focus/resize; terminal
+config scrollback cap, dimension normalization, policy retention and resize;
+blocked backend backpressure; real `/bin/sh` input roundtrip and handshake
+resize; PTY app matrix for `less`, `vim`, `tmux`, `htop`, `fzf` and `dialog`
+when installed.
 
 ## License
 

@@ -42,12 +42,36 @@ pub struct Pane {
 }
 
 impl Pane {
-    /// Creates a pane around an already spawned PTY handle.
+    /// Creates a pane around an already spawned PTY handle with the default
+    /// terminal configuration for `size`.
     #[must_use]
     pub fn new(handle: Box<dyn PtyHandle>, size: PtySize) -> Self {
         let cols = usize::from(size.cols.max(1));
         let rows = usize::from(size.rows.max(1));
-        let terminal = Terminal::new(TerminalConfig::new(cols, rows));
+        Self::new_with_config(handle, size, TerminalConfig::new(cols, rows))
+    }
+
+    /// Creates a pane around an already spawned PTY handle with an explicit
+    /// kernel configuration.
+    ///
+    /// Dimensions come from `size`, not from `config`: `config.cols` and
+    /// `config.rows` are overridden with `size.cols` and `size.rows` (each
+    /// clamped to at least 1) so the PTY grid and kernel screen always agree.
+    /// All other fields (`scrollback_lines`, `parser_limits`, `policy`) are
+    /// preserved as supplied.
+    #[must_use]
+    pub fn new_with_config(
+        handle: Box<dyn PtyHandle>,
+        size: PtySize,
+        config: TerminalConfig,
+    ) -> Self {
+        let cols = usize::from(size.cols.max(1));
+        let rows = usize::from(size.rows.max(1));
+        let terminal = Terminal::new(TerminalConfig {
+            cols,
+            rows,
+            ..config
+        });
         let encoder = InputEncoder::new(InputModes::new());
         let mut pane = Self {
             handle,
@@ -163,6 +187,12 @@ impl Pane {
         let mut bytes = Vec::new();
         self.encoder.encode_ime_commit(text, &mut bytes);
         self.queue_user_input(&bytes)
+    }
+
+    /// Queues raw protocol reply bytes (such as graphics query responses) for
+    /// the PTY, respecting the same bounded pending-input budget as input.
+    pub fn send_protocol_reply(&mut self, bytes: &[u8]) -> Result<(), SessionError> {
+        self.queue_user_input(bytes)
     }
 
     /// Checks the bounded pending-input budget before appending bytes.

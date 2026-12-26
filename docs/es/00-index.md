@@ -16,6 +16,12 @@ sesión/IPC.
 - `SessionHost::direct`/`spawn` crea un `Pane` a partir de cualquier
   `PtyBackend` y `SpawnSpec`; `pane()`, `pane_mut()`, `into_pane()` exponen la
   propiedad.
+- `SessionHost::direct_with_config`/`spawn_with_config` y
+  `Pane::new_with_config` aceptan un `TerminalConfig` del kernel;
+  `scrollback_lines`, `parser_limits` y `policy` se aplican al panel. Los
+  `cols`/`rows` de la config se sustituyen por el `PtySize` (cada dimensión
+  mínima 1) para que PTY y pantalla del kernel coincidan; `resize` conserva el
+  tope de scrollback y la política.
 - `Pane::pump` realiza una pasada acotada: lee salida disponible de la PTY
   (tope 256 KiB por pasada), alimenta `corvnox-kernel`, sincroniza modos de
   entrada desde el kernel, encola/decodifica respuestas del kernel como entrada
@@ -51,9 +57,10 @@ cargo test --workspace
 ```
 
 Pruebas: salida/respuestas/modos/ratón/pegado/foco/redimensionado con replay;
-backpressure con backend bloqueado; ida y vuelta con `/bin/sh` real y
-redimensionado con sincronización; matriz PTY para `less`, `vim`, `tmux`,
-`htop`, `fzf` y `dialog` si están instalados.
+tope de scrollback, normalización de dimensiones, retención de política y
+redimensionado con config; backpressure con backend bloqueado; ida y vuelta
+con `/bin/sh` real y redimensionado con sincronización; matriz PTY para
+`less`, `vim`, `tmux`, `htop`, `fzf` y `dialog` si están instalados.
 
 ## Licencia
 
