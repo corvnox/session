@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 
 use corvnox_input::{InputEncoder, InputModes, KeyEvent, MouseEvent};
-use corvnox_kernel::{CoreEvent, Screen, Terminal, TerminalConfig};
+use corvnox_kernel::{CoreEvent, Screen, Terminal, TerminalColors, TerminalConfig};
 use corvnox_platform::{ExitInfo, PtyHandle, PtySize};
 
 use crate::error::SessionError;
@@ -45,9 +45,19 @@ impl Pane {
     /// Creates a pane around an already spawned PTY handle.
     #[must_use]
     pub fn new(handle: Box<dyn PtyHandle>, size: PtySize) -> Self {
+        Self::new_with_colors(handle, size, TerminalColors::default())
+    }
+
+    /// Creates a pane with personalised terminal colours.
+    #[must_use]
+    pub fn new_with_colors(
+        handle: Box<dyn PtyHandle>,
+        size: PtySize,
+        colors: TerminalColors,
+    ) -> Self {
         let cols = usize::from(size.cols.max(1));
         let rows = usize::from(size.rows.max(1));
-        let terminal = Terminal::new(TerminalConfig::new(cols, rows));
+        let terminal = Terminal::with_colors(TerminalConfig::new(cols, rows), colors);
         let encoder = InputEncoder::new(InputModes::new());
         let mut pane = Self {
             handle,

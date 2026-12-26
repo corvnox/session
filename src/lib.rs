@@ -17,3 +17,5 @@ mod pane;
 pub use error::SessionError;
 pub use host::SessionHost;
 pub use pane::{MAX_PENDING_INPUT_BYTES, Pane, PumpReport};
+
+pub use corvnox_kernel::TerminalColors;

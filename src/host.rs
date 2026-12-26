@@ -2,6 +2,7 @@
 
 //! Direct-mode session host owning one pane for the first runtime slice.
 
+use corvnox_kernel::TerminalColors;
 use corvnox_platform::{PtyBackend, SpawnSpec};
 
 use crate::error::SessionError;
@@ -15,10 +16,19 @@ pub struct SessionHost {
 impl SessionHost {
     /// Spawns a child through `backend` and wires it into a direct pane.
     pub fn spawn(backend: &dyn PtyBackend, spec: SpawnSpec) -> Result<Self, SessionError> {
+        Self::spawn_with_colors(backend, spec, TerminalColors::default())
+    }
+
+    /// Spawns a child with personalised terminal colours.
+    pub fn spawn_with_colors(
+        backend: &dyn PtyBackend,
+        spec: SpawnSpec,
+        colors: TerminalColors,
+    ) -> Result<Self, SessionError> {
         let size = spec.size;
         let handle = backend.spawn(&spec)?;
         Ok(Self {
-            pane: Pane::new(handle, size),
+            pane: Pane::new_with_colors(handle, size, colors),
         })
     }
 
