@@ -1,63 +1,62 @@
-# corvnox-session — overview
+# corvnox-session — index
 
 English | [Español](../es/00-index.md) · [Docs root](../README.md)
 
 ## Purpose
 
-UI-agnostic runtime host for Corvnox Terminal. It owns PTY panes and connects
-terminal bytes to the kernel, and host input to the input encoder; it never
-depends on a window system or GPU.
+UI-agnostic session host for Corvnox Terminal. It owns PTY panes, connects
+terminal bytes to `corvnox-kernel` and host input to `corvnox-input`; it never
+depends on a window system, renderer, or GPU.
 
 ## Current milestone
 
-Direct-mode one-pane vertical slice, not the full session/IPC layout.
+Single crate v0.1.0 (edition 2024, MSRV 1.100, package `corvnox-session`),
+direct-mode one-pane slice:
 
-- `SessionHost::direct`/`spawn` creates a `Pane` from any `PtyBackend` and
-  `SpawnSpec`; `pane()`, `pane_mut()`, `into_pane()` expose ownership.
-- `SessionHost::direct_with_config`/`spawn_with_config` and
-  `Pane::new_with_config` accept a kernel `TerminalConfig`; `scrollback_lines`,
-  `parser_limits` and `policy` are applied to the pane. Config `cols`/`rows`
-  are overridden by the PTY `PtySize` (each clamped to at least 1) so the PTY
-  grid and kernel screen agree; `resize` keeps the scrollback cap and policy.
-- `Pane::pump` performs one bounded pass: read available PTY output (cap
-  256 KiB/pass), feed `corvnox-kernel`, sync input modes from kernel modes,
-  queue/decode kernel replies as PTY input, flush pending input, poll child.
+- `SessionHost::spawn`/`direct` and `spawn_with_config`/`direct_with_config`
+  create and own one `Pane`; `pane()`, `pane_mut()`, `into_pane()` expose it.
+- `Pane::new_with_config` accepts a kernel `TerminalConfig`; `scrollback_lines`,
+  `parser_limits` and `policy` are preserved, while `cols`/`rows` are overridden
+  by the PTY `PtySize` (each clamped to at least 1).
+- `Pane::pump` performs one bounded pass: read available PTY output (8 KiB
+  chunk, 256 KiB/pass), feed the kernel, sync input modes, queue/decode kernel
+  replies as PTY input, flush pending input and poll the child.
 - `Pane::send_key/mouse/focus/paste/ime_commit` encode via `corvnox-input`,
-  queue at most `MAX_PENDING_INPUT_BYTES` (4 MiB), and write immediately until
-  `WouldBlock`.
-- `Pane::flush_input` retries queued writes; `resize(cols, rows)` updates PTY
-  plus kernel grid; `wait()` caches child exit.
+  queue at most `MAX_PENDING_INPUT_BYTES` (4 MiB) and write immediately until
+  `WouldBlock`. `send_protocol_reply` queues raw reply bytes under the same cap.
+- `Pane::flush_input` retries queued writes; `resize(cols, rows)` updates PTY and
+  kernel grid; `wait()` caches child exit.
+- 18 integration tests in five files (six optional PTY app matrix tests skip if
+  the app is absent).
 - Not yet: multiple panes/tabs/layouts, detach/reattach, persistence, IPC,
   daemon, Kitty keyboard page state in kernel, non-blocking wait timeout.
 
-## Contracts and boundaries
+## Documentation map
 
-- Pending input is bounded; overflow returns `SessionError::InputBackpressure`.
-- Kernel protocol replies are written back through the same bounded queue.
-- `Pane` has no UI/GPU dependency and no `unsafe`.
-- PTY EOF and child exit are reported separately (`PumpReport::eof`,
-  `exit`); real PTY integration tests use `UnixBackend` from `corvnox-platform`.
-- The package patches `corvnox/libs` git dependencies to `../libs/{types,text,vt}`
-  so session builds against local checkouts without network access.
-- Single-crate repo: `Cargo.toml`, `src/` and `tests/` at the repository root;
-  dependencies resolve to `../kernel`, `../input` and `../platform` in local
-  staging.
+| # | English | Español |
+|---|---|---|
+| 00 | [Index](00-index.md) | [Índice](../es/00-index.md) |
+| 01 | [Specification](01-specification.md) | [Especificación](../es/01-specification.md) |
+| 02 | [Build](02-build.md) | [Compilación](../es/02-build.md) |
+| 03 | [Usage](03-usage.md) | [Uso](../es/03-usage.md) |
+| 04 | [Requirements](04-requirements.md) | [Requisitos](../es/04-requirements.md) |
 
-## Build and test
+## Dependencies and direction
 
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-```
+| Crate | Source | Used for |
+|---|---|---|
+| `corvnox-kernel` | path `../kernel` | `Terminal`, `TerminalConfig`, `Screen`, `CoreEvent`, `Modes` |
+| `corvnox-input` | path `../input` | `InputEncoder`, `InputModes`, key/mouse/paste/IME encoding |
+| `corvnox-platform` | path `../platform` | `PtyBackend`, `PtyHandle`, `PtySize`, `SpawnSpec`, `ExitInfo` |
 
-Tests: replay output/replies/modes/mouse/paste/focus/resize; terminal
-config scrollback cap, dimension normalization, policy retention and resize;
-blocked backend backpressure; real `/bin/sh` input roundtrip and handshake
-resize; PTY app matrix for `less`, `vim`, `tmux`, `htop`, `fzf` and `dialog`
-when installed.
+The package patches `corvnox/libs` git dependencies to local
+`../libs/{types,text,vt}` so it builds without network access. Direction:
+`session` -> `kernel` -> `vt` -> `text` -> `types`; `session` also depends on
+`input`, `platform` and (transitively) `types`. No lower layer depends on
+`session`.
 
 ## License
 
-- Code: `GPL-3.0-or-later` (`../LICENSE`, `../NOTICE`).
-- Documentation: `CC-BY-SA-4.0`; snippets inherit `GPL-3.0-or-later`.
+- Code: `GPL-3.0-or-later` (`../../LICENSE`, `../../NOTICE`).
+- Documentation: `CC-BY-SA-4.0` unless stated otherwise; code snippets inherit
+  `GPL-3.0-or-later`.

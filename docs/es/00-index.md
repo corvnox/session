@@ -1,68 +1,64 @@
-# corvnox-session — resumen
+# corvnox-session — índice
 
-[English](../en/00-index.md) | Español · [Docs root](../README.md)
+[English](../en/00-index.md) | Español · [Raíz de docs](../README.md)
 
 ## Propósito
 
-Host de ejecución agnóstico de UI para Corvnox Terminal. Posee paneles PTY y
-conecta los bytes de la terminal con el kernel y la entrada del host con el
-encoder; nunca depende de sistema de ventanas ni GPU.
+Host de sesión agnóstico de UI para Corvnox Terminal. Posee paneles PTY, conecta
+bytes de terminal con `corvnox-kernel` y la entrada del host con `corvnox-input`;
+nunca depende de sistema de ventanas, renderer ni GPU.
 
 ## Hito actual
 
-Corte vertical en modo directo con un panel, no la estructura completa de
-sesión/IPC.
+Crate único v0.1.0 (edición 2024, MSRV 1.100, paquete `corvnox-session`), corte
+vertical directo de un panel:
 
-- `SessionHost::direct`/`spawn` crea un `Pane` a partir de cualquier
-  `PtyBackend` y `SpawnSpec`; `pane()`, `pane_mut()`, `into_pane()` exponen la
-  propiedad.
-- `SessionHost::direct_with_config`/`spawn_with_config` y
-  `Pane::new_with_config` aceptan un `TerminalConfig` del kernel;
-  `scrollback_lines`, `parser_limits` y `policy` se aplican al panel. Los
-  `cols`/`rows` de la config se sustituyen por el `PtySize` (cada dimensión
-  mínima 1) para que PTY y pantalla del kernel coincidan; `resize` conserva el
-  tope de scrollback y la política.
-- `Pane::pump` realiza una pasada acotada: lee salida disponible de la PTY
-  (tope 256 KiB por pasada), alimenta `corvnox-kernel`, sincroniza modos de
-  entrada desde el kernel, encola/decodifica respuestas del kernel como entrada
-  PTY, vacía la entrada pendiente y consulta el hijo.
+- `SessionHost::spawn`/`direct` y `spawn_with_config`/`direct_with_config` crean
+  y poseen un `Pane`; `pane()`, `pane_mut()`, `into_pane()` lo exponen.
+- `Pane::new_with_config` acepta un `TerminalConfig` del kernel;
+  `scrollback_lines`, `parser_limits` y `policy` se conservan, mientras que
+  `cols`/`rows` se sustituyen por el `PtySize` de la PTY (cada dimensión mínima 1).
+- `Pane::pump` hace una pasada acotada: lee salida disponible de la PTY (chunk
+  de 8 KiB, 256 KiB/pasada), alimenta el kernel, sincroniza modos de entrada,
+  encola/decodifica respuestas del kernel como entrada PTY, vacía la entrada
+  pendiente y consulta el hijo.
 - `Pane::send_key/mouse/focus/paste/ime_commit` codifican con `corvnox-input`,
   encolan como máximo `MAX_PENDING_INPUT_BYTES` (4 MiB) y escriben de inmediato
-  hasta `WouldBlock`.
+  hasta `WouldBlock`. `send_protocol_reply` encola bytes crudos con el mismo tope.
 - `Pane::flush_input` reintenta escrituras pendientes; `resize(cols, rows)`
   actualiza PTY y rejilla del kernel; `wait()` cachea el exit del hijo.
-- Pendiente: múltiples paneles/pestañas/layouts, separar/reconectar,
-  persistencia, IPC, daemon, estado de página Kitty en kernel y timeout de
+- 18 pruebas de integración en cinco archivos (seis pruebas opcionales de matriz
+  PTY se saltan si la app no está).
+- Pendiente: múltiples paneles/pestañas/layouts, separar/reconectar, persistencia,
+  IPC, daemon, estado de página del teclado Kitty en el kernel y timeout de
   espera no bloqueante.
 
-## Contratos y límites
+## Mapa de documentación
 
-- La entrada pendiente está acotada; el desborde devuelve
-  `SessionError::InputBackpressure`.
-- Las respuestas de protocolo del kernel vuelven por la misma cola acotada.
-- `Pane` no depende de UI/GPU y no usa `unsafe`.
-- EOF de PTY y exit del hijo se informan por separado (`PumpReport::eof`,
-  `exit`); las pruebas PTY reales usan `UnixBackend` de `corvnox-platform`.
-- El paquete parchea las dependencias git de `corvnox/libs` a
-  `../libs/{types,text,vt}` para compilar contra copias locales sin red.
-- Repo de un solo crate: `Cargo.toml`, `src/` y `tests/` en la raíz; las
-  dependencias apuntan a `../kernel`, `../input` y `../platform` en staging local.
+| # | English | Español |
+|---|---|---|
+| 00 | [Index](../en/00-index.md) | [Índice](00-index.md) |
+| 01 | [Specification](../en/01-specification.md) | [Especificación](01-specification.md) |
+| 02 | [Build](../en/02-build.md) | [Compilación](02-build.md) |
+| 03 | [Usage](../en/03-usage.md) | [Uso](03-usage.md) |
+| 04 | [Requirements](../en/04-requirements.md) | [Requisitos](04-requirements.md) |
 
-## Compilación y pruebas
+## Dependencias y dirección
 
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-```
+| Crate | Fuente | Se usa para |
+|---|---|---|
+| `corvnox-kernel` | ruta `../kernel` | `Terminal`, `TerminalConfig`, `Screen`, `CoreEvent`, `Modes` |
+| `corvnox-input` | ruta `../input` | `InputEncoder`, `InputModes`, codificación de teclado/ratón/pegado/IME |
+| `corvnox-platform` | ruta `../platform` | `PtyBackend`, `PtyHandle`, `PtySize`, `SpawnSpec`, `ExitInfo` |
 
-Pruebas: salida/respuestas/modos/ratón/pegado/foco/redimensionado con replay;
-tope de scrollback, normalización de dimensiones, retención de política y
-redimensionado con config; backpressure con backend bloqueado; ida y vuelta
-con `/bin/sh` real y redimensionado con sincronización; matriz PTY para
-`less`, `vim`, `tmux`, `htop`, `fzf` y `dialog` si están instalados.
+El paquete parchea las dependencias git de `corvnox/libs` a los locales
+`../libs/{types,text,vt}` para compilar sin red. Dirección: `session` ->
+`kernel` -> `vt` -> `text` -> `types`; `session` también depende de `input`,
+`platform` y (transitivamente) `types`. Ninguna capa inferior depende de
+`session`.
 
 ## Licencia
 
-- Código: `GPL-3.0-or-later` (`../LICENSE`, `../NOTICE`).
-- Documentación: `CC-BY-SA-4.0`; los fragmentos heredan `GPL-3.0-or-later`.
+- Código: `GPL-3.0-or-later` (`../../LICENSE`, `../../NOTICE`).
+- Documentación: `CC-BY-SA-4.0` salvo que se indique otra cosa; los fragmentos
+  de código heredan `GPL-3.0-or-later`.
