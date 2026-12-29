@@ -71,8 +71,8 @@
   `SpawnSpec`.
 - Sin sincronización del estado de página del teclado Kitty al kernel; sin
   integración de ventana/GPU (los hosts llaman a `screen()`/`terminal()`).
-- Sin workflow de CI en el repositorio; `deny.toml` existe pero no está conectado
-  al CI.
+- Los assets de shell/terminfo en `shell/` y `terminfo/` se documentan en
+  [05-shell-integration](05-shell-integration.md) y no los compila Cargo.
 
 ## Pruebas y próximos pasos
 
@@ -81,6 +81,7 @@
   política, backpressure, ida y vuelta/resize con `/bin/sh` real y matriz
   opcional de apps; las pruebas saltan casos si faltan binarios y usan plazos
   acotados.
-- Próximos pasos: dividir `pane.rs` según RFMT cuando crezca más, añadir pruebas
-  multi-panel/sesión cuando se implementen y conectar las barreras documentadas
-  al CI.
+- `.github/workflows/ci.yml` ejecuta las barreras fmt, clippy y test en
+  `ubuntu-latest`; `deny.toml` sigue sin conectar. Próximos pasos: dividir
+  `pane.rs` según RFMT cuando crezca más y añadir pruebas multi-panel/sesión
+  cuando se implementen.

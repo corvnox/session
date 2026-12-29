@@ -28,6 +28,8 @@ direct-mode one-pane slice:
   kernel grid; `wait()` caches child exit.
 - 18 integration tests in five files (six optional PTY app matrix tests skip if
   the app is absent).
+- Shell integration scripts and terminfo entries live in `shell/` and
+  `terminfo/` as release assets (not linked into this crate); see 05.
 - Not yet: multiple panes/tabs/layouts, detach/reattach, persistence, IPC,
   daemon, Kitty keyboard page state in kernel, non-blocking wait timeout.
 
@@ -40,6 +42,7 @@ direct-mode one-pane slice:
 | 02 | [Build](02-build.md) | [Compilación](../es/02-build.md) |
 | 03 | [Usage](03-usage.md) | [Uso](../es/03-usage.md) |
 | 04 | [Requirements](04-requirements.md) | [Requisitos](../es/04-requirements.md) |
+| 05 | [Shell integration and terminfo](05-shell-integration.md) | [Shell integration y terminfo](../es/05-shell-integration.md) |
 
 ## Dependencies and direction
 

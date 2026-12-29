@@ -29,6 +29,8 @@ vertical directo de un panel:
   actualiza PTY y rejilla del kernel; `wait()` cachea el exit del hijo.
 - 18 pruebas de integración en cinco archivos (seis pruebas opcionales de matriz
   PTY se saltan si la app no está).
+- Los scripts de shell integration y las entradas terminfo viven en `shell/` y
+  `terminfo/` como assets de release (no enlazados en este crate); ver 05.
 - Pendiente: múltiples paneles/pestañas/layouts, separar/reconectar, persistencia,
   IPC, daemon, estado de página del teclado Kitty en el kernel y timeout de
   espera no bloqueante.
@@ -42,6 +44,7 @@ vertical directo de un panel:
 | 02 | [Build](../en/02-build.md) | [Compilación](02-build.md) |
 | 03 | [Usage](../en/03-usage.md) | [Uso](03-usage.md) |
 | 04 | [Requirements](../en/04-requirements.md) | [Requisitos](04-requirements.md) |
+| 05 | [Shell integration and terminfo](../en/05-shell-integration.md) | [Shell integration y terminfo](05-shell-integration.md) |
 
 ## Dependencias y dirección
 

@@ -39,9 +39,11 @@ cargo test --workspace
 
 ## CI
 
-No hay workflow `.github/workflows` en este repositorio; los comandos superiores
-son las barreras locales documentadas. `deny.toml` está configurado pero no
-conectado a un job de CI.
+`.github/workflows/ci.yml` ejecuta `cargo fmt --all -- --check`, `cargo clippy
+--workspace --all-targets -- -D warnings` y `cargo test --workspace` en
+`ubuntu-latest` con toolchain `1.100.0`. Las pruebas PTY reales usan `/bin/sh`
+y `/dev/ptmx` del runner. `deny.toml` está configurado pero no conectado a un
+job de CI.
 
 ## Pruebas
 

@@ -64,7 +64,8 @@
   `wait`), no login-shell/environment policy beyond `SpawnSpec`.
 - No Kitty keyboard page state synchronization to the kernel; no window/GPU
   integration (hosts call `screen()`/`terminal()` themselves).
-- No repository CI workflow; `deny.toml` exists but is not wired to CI.
+- Shell/terminfo assets in `shell/` and `terminfo/` are documented in
+  [05-shell-integration](05-shell-integration.md) and are not compiled by Cargo.
 
 ## Testing and next steps
 
@@ -72,5 +73,6 @@
   input, resize), terminal config precedence and policy retention, backpressure,
   real `/bin/sh` roundtrip/resize and optional app matrix; tests skip app cases
   when binaries are missing and use bounded timeouts.
-- Next: split `pane.rs` per RFMT when it grows further, add multi-pane/session
-  tests when implemented, and wire documented gates into CI.
+- `.github/workflows/ci.yml` runs fmt, clippy and test gates on `ubuntu-latest`;
+  `deny.toml` remains unwired. Next: split `pane.rs` per RFMT when it grows
+  further and add multi-pane/session tests when implemented.

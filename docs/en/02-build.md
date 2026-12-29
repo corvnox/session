@@ -38,9 +38,10 @@ cargo test --workspace
 
 ## CI
 
-No `.github/workflows` workflow is present in this repository; the commands
-above are the documented local gates. `deny.toml` is configured but not wired
-to a CI job.
+`.github/workflows/ci.yml` runs `cargo fmt --all -- --check`, `cargo clippy
+--workspace --all-targets -- -D warnings` and `cargo test --workspace` on
+`ubuntu-latest` with toolchain `1.100.0`. Real PTY tests use `/bin/sh` and the
+runner's `/dev/ptmx`. `deny.toml` is configured but not wired to a CI job.
 
 ## Tests
 

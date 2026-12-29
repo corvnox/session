@@ -1,7 +1,7 @@
 # corvnox-session documentation / documentación
 
 Bilingual documentation for the `corvnox-session` repository; both languages
-carry the same five documents.
+carry the same six documents.
 
 Documentación bilingüe del repositorio `corvnox-session`; ambos idiomas tienen
 los mismos cinco documentos.
@@ -13,6 +13,7 @@ los mismos cinco documentos.
 | [Build](en/02-build.md) | [Compilación](es/02-build.md) |
 | [Usage](en/03-usage.md) | [Uso](es/03-usage.md) |
 | [Requirements](en/04-requirements.md) | [Requisitos](es/04-requirements.md) |
+| [Shell integration and terminfo](en/05-shell-integration.md) | [Shell integration y terminfo](es/05-shell-integration.md) |
 
 ## License / Licencia
 
