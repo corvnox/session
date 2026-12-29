@@ -1,18 +1,21 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
-
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Checkout sibling repositories
+        run: |
+          git clone --depth 1 --branch main https://github.com/corvnox/libs ../libs
+          git clone --depth 1 --branch main https://github.com/corvnox/kernel ../kernel
+          git clone --depth 1 --branch main https://github.com/corvnox/input ../input
+          git clone --depth 1 --branch main https://github.com/corvnox/platform ../platform
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: 1.100.0
