@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Corvnox Terminal terminfo source entry.
+# Compile: tic -x -o "$HOME/.terminfo" corvnox.ti
+# Baseline: xterm-256color (ncurses). Adds 24-bit color (RGB/Tc plus
+# setrgbf/setrgbb), underline styles (Smulx) and underline colors
+# (Setulc/setal). Inherits xterm-256color capabilities such as OSC 52 (Ms).
+corvnox|Corvnox Terminal (xterm-256color + truecolor + styled underline),
+	use=xterm-256color,
+	RGB,
+	Tc,
+	setrgbf=\E[38:2:%p1%d:%p2%d:%p3%dm,
+	setrgbb=\E[48:2:%p1%d:%p2%d:%p3%dm,
+	Smulx=\E[4:%p1%dm,
+	Setulc=\E[58:2:%p1%{65536}%/%d:%p1%{256}%/%{255}%&%d:%p1%{255}%&%d%;m,
+	setal=\E[58:2::%p1%{65536}%/%d:%p1%{256}%/%{255}%&%d:%p1%{255}%&%dm,

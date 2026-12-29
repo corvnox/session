@@ -2,6 +2,7 @@
 
 //! Direct-mode session host owning one pane for the first runtime slice.
 
+use corvnox_kernel::TerminalConfig;
 use corvnox_platform::{PtyBackend, SpawnSpec};
 
 use crate::error::SessionError;
@@ -13,18 +14,46 @@ pub struct SessionHost {
 }
 
 impl SessionHost {
-    /// Spawns a child through `backend` and wires it into a direct pane.
+    /// Spawns a child through `backend` and wires it into a direct pane with
+    /// the default terminal configuration derived from `spec.size`.
     pub fn spawn(backend: &dyn PtyBackend, spec: SpawnSpec) -> Result<Self, SessionError> {
+        let cols = usize::from(spec.size.cols.max(1));
+        let rows = usize::from(spec.size.rows.max(1));
+        Self::spawn_with_config(backend, spec, TerminalConfig::new(cols, rows))
+    }
+
+    /// Spawns a child through `backend` and wires it into a direct pane with
+    /// an explicit terminal configuration.
+    ///
+    /// `config.scrollback_lines`, `config.parser_limits` and `config.policy`
+    /// are applied to the pane. `config.cols` and `config.rows` are ignored:
+    /// the kernel screen always uses `spec.size` (each dimension clamped to at
+    /// least 1) so the PTY grid and kernel screen agree.
+    pub fn spawn_with_config(
+        backend: &dyn PtyBackend,
+        spec: SpawnSpec,
+        config: TerminalConfig,
+    ) -> Result<Self, SessionError> {
         let size = spec.size;
         let handle = backend.spawn(&spec)?;
         Ok(Self {
-            pane: Pane::new(handle, size),
+            pane: Pane::new_with_config(handle, size, config),
         })
     }
 
     /// Creates a direct-mode session host (alias for [`Self::spawn`]).
     pub fn direct(backend: &dyn PtyBackend, spec: SpawnSpec) -> Result<Self, SessionError> {
         Self::spawn(backend, spec)
+    }
+
+    /// Creates a direct-mode session host with an explicit terminal
+    /// configuration (alias for [`Self::spawn_with_config`]).
+    pub fn direct_with_config(
+        backend: &dyn PtyBackend,
+        spec: SpawnSpec,
+        config: TerminalConfig,
+    ) -> Result<Self, SessionError> {
+        Self::spawn_with_config(backend, spec, config)
     }
 
     /// Borrows the owned pane.
