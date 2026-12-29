@@ -20,10 +20,10 @@ runtime asíncrono, daemon ni IPC. Prohíbe `unsafe`.
 
 ## API pública
 
-- `SessionHost::{spawn, spawn_with_config, direct, direct_with_config}` arrancan
+- `SessionHost::{spawn, spawn_with_colors, spawn_with_config, spawn_with_config_and_colors, direct, direct_with_config}` arrancan
   un hijo mediante `&dyn PtyBackend` y devuelven `Result<SessionHost,
   SessionError>`; `pane()`, `pane_mut()`, `into_pane()` exponen el `Pane`.
-- `Pane::{new, new_with_config}(Box<dyn PtyHandle>, PtySize[, TerminalConfig])`;
+- `Pane::{new, new_with_colors, new_with_config, new_with_config_and_colors}(Box<dyn PtyHandle>, PtySize[, TerminalConfig][, TerminalColors])`;
   getters `screen()`, `terminal()`, `size()`, `is_eof()`, `exit_info()`,
   `pending_input_len()` y `take_events() -> Vec<CoreEvent>`.
 - `Pane::{send_key(&KeyEvent), send_paste(&str), send_ime_commit(&str),
@@ -41,6 +41,7 @@ runtime asíncrono, daemon ni IPC. Prohíbe `unsafe`.
 
 ## Comportamiento y contratos
 
+- `TerminalColors` opcional (reexportado de `corvnox_kernel`) fija la paleta inicial del kernel antes de lanzar el PTY; los colores omitidos conservan los defaults y los configurados sobreviven a los resets del kernel.
 - Los paneles nuevos derivan las dimensiones del kernel desde `PtySize`
   (`cols.max(1)`, `rows.max(1)`), sobrescribiendo `TerminalConfig::cols`/`rows`;
   el resto de campos (`scrollback_lines`, `parser_limits`, `policy`) se conserva,

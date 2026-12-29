@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 
 use corvnox_input::{InputEncoder, InputModes, KeyEvent, MouseEvent};
-use corvnox_kernel::{CoreEvent, Screen, Terminal, TerminalConfig};
+use corvnox_kernel::{CoreEvent, Screen, Terminal, TerminalColors, TerminalConfig};
 use corvnox_platform::{ExitInfo, PtyHandle, PtySize};
 
 use crate::error::SessionError;
@@ -51,6 +51,18 @@ impl Pane {
         Self::new_with_config(handle, size, TerminalConfig::new(cols, rows))
     }
 
+    /// Creates a pane with personalised terminal colours.
+    #[must_use]
+    pub fn new_with_colors(
+        handle: Box<dyn PtyHandle>,
+        size: PtySize,
+        colors: TerminalColors,
+    ) -> Self {
+        let cols = usize::from(size.cols.max(1));
+        let rows = usize::from(size.rows.max(1));
+        Self::new_with_config_and_colors(handle, size, TerminalConfig::new(cols, rows), colors)
+    }
+
     /// Creates a pane around an already spawned PTY handle with an explicit
     /// kernel configuration.
     ///
@@ -65,13 +77,28 @@ impl Pane {
         size: PtySize,
         config: TerminalConfig,
     ) -> Self {
+        Self::new_with_config_and_colors(handle, size, config, TerminalColors::default())
+    }
+
+    /// Creates a pane with an explicit kernel configuration and initial
+    /// personalisable terminal colours.
+    #[must_use]
+    pub fn new_with_config_and_colors(
+        handle: Box<dyn PtyHandle>,
+        size: PtySize,
+        config: TerminalConfig,
+        colors: TerminalColors,
+    ) -> Self {
         let cols = usize::from(size.cols.max(1));
         let rows = usize::from(size.rows.max(1));
-        let terminal = Terminal::new(TerminalConfig {
-            cols,
-            rows,
-            ..config
-        });
+        let terminal = Terminal::with_colors(
+            TerminalConfig {
+                cols,
+                rows,
+                ..config
+            },
+            colors,
+        );
         let encoder = InputEncoder::new(InputModes::new());
         let mut pane = Self {
             handle,
