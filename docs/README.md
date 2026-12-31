@@ -4,7 +4,7 @@ Bilingual documentation for the `corvnox-session` repository; both languages
 carry the same six documents.
 
 Documentación bilingüe del repositorio `corvnox-session`; ambos idiomas tienen
-los mismos cinco documentos.
+los mismos seis documentos.
 
 | English | Español |
 |---|---|

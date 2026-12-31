@@ -2,72 +2,63 @@
 
 ## Toolchain y edición
 
-- Toolchain `1.100.0` fijado en `rust-toolchain.toml` (solo canal).
-- Edición 2024; MSRV `rust-version = "1.100"`; paquete `corvnox-session` v0.1.0.
-- Lints: `[lints.rust] unsafe_code = "forbid"` y `[lints.clippy] all = "warn"`
-  en `Cargo.toml`; `src/lib.rs` además tiene `#![forbid(unsafe_code)]` y
-  `#![warn(missing_docs)]`.
-- Las dependencias resuelven a rutas locales de staging: `corvnox-kernel`
-  (`../kernel`), `corvnox-input` (`../input`), `corvnox-platform`
-  (`../platform`).
-- `[patch."https://github.com/corvnox/libs"]` mapea `corvnox-types`,
-  `corvnox-text` y `corvnox-vt` a `../libs/{types,text,vt}` para builds sin red.
-- `Cargo.lock` se versiona en la raíz del repositorio.
-- `deny.toml` permite `GPL-3.0-or-later`, `MIT` y `Apache-2.0` (`libc`
-  transitivo vía platform), ignora crates privados, niega versiones duplicadas y
-  avisos yanked.
+- Toolchain `1.100.0` fijado en `rust-toolchain.toml`.
+- Edición 2024; MSRV `rust-version = "1.100"`; paquete `corvnox-session` 0.1.0.
+- Lints: `[lints.rust] unsafe_code = "forbid"`, `[lints.clippy] all = "warn"`;
+  `src/lib.rs` tiene `#![forbid(unsafe_code)]` y `#![warn(missing_docs)]`.
+- Dependencias: rutas locales `../kernel`, `../input`, `../platform`; `[patch]`
+  mapea `corvnox-types/text/vt` a `../libs/*` para builds offline. Sin serde,
+  toml, async ni otros crates externos agregados.
+- `Cargo.lock` versionado; `deny.toml` permite GPL/MIT/Apache y niega versiones
+  duplicadas/avisos yanked.
 
 ## Estructura
 
-- `src/` sigue RFMT: `lib.rs` cableado/reexportaciones, `error.rs`, `host.rs`,
-  `pane.rs`, `direct.rs` (los dos archivos `impl Pane` separan estado/codificación
-  de pump/flush/resize/wait).
-- `tests/` tiene cinco archivos de integración: `direct.rs`, `config.rs`,
-  `backpressure.rs`, `pty_apps.rs`, `pty_apps_matrix.rs`.
-- `docs/` contiene documentación bilingüe EN/ES más `docs/README.md`.
+- `src/` sigue RFMT: cada `.rs` escrito a mano <=100 líneas; `mod.rs` solo
+  cableado/imports/exportaciones explícitas; carpetas por responsabilidad.
+- `src/bin/corvnox-session/main.rs` es la entrada fina de CLI; la lógica de
+  comandos vive en `src/cli/`.
+- `tests/` tiene pruebas de modo directo (`direct`, `config`, `backpressure`,
+  `pty_apps`, `pty_apps_matrix`) más suites Fase 2: `transport_fake`,
+  `transport_ssh`, `layout_roundtrip`, `layout_bounds`, `persist_paths`,
+  `persist_state/`, `ipc_protocol/`, `ipc_auth`, `ipc_payload`, `ipc_fuzz`,
+  `output_buffer`, `daemon_session/`, `daemon_cli/`, `cli_parse`,
+  `cli_install`, `shell_osc`, `systemd_unit`.
+- `docs/` bilingüe EN/ES (<=100 líneas cada una) más `docs/README.md`.
 
 ## Comandos
 
-Desde la raíz del repositorio:
-
 ```sh
-cargo build
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
 ## CI
 
-`.github/workflows/ci.yml` ejecuta `cargo fmt --all -- --check`, `cargo clippy
---workspace --all-targets -- -D warnings` y `cargo test --workspace` en
-`ubuntu-latest` con toolchain `1.100.0`. Las pruebas PTY reales usan `/bin/sh`
-y `/dev/ptmx` del runner. `deny.toml` está configurado pero no conectado a un
-job de CI.
+`.github/workflows/ci.yml` (sin cambios) ejecuta fmt, clippy y test en
+`ubuntu-latest` con toolchain `1.100.0`. Las pruebas son aptas para sandbox:
+directorios temporales únicos, timeouts acotados, sin sockets fijos en `/tmp`;
+casos opcionales de `tic`/matriz de apps se saltan si faltan binarios.
 
-## Pruebas
+## Cobertura destacada
 
-Dieciocho pruebas de integración:
-
-- `direct.rs` (5): pump/kernel/sincronía de modos y codificación de teclas con
-  replay, enrutado de respuestas de protocolo del kernel, pegado con corchetes/
-  foco/IME, condicionamiento de ratón por modo, redimensionado que actualiza PTY
-  y rejilla del kernel.
-- `config.rs` (4): tope de scrollback y precedencia de dimensiones PTY,
-  normalización de config en `Pane`, resize que conserva scrollback/política,
-  `decrqcra` apagado por defecto y comportamiento al activarlo.
-- `backpressure.rs` (1): backend bloqueado llena la cola pendiente de 4 MiB y
-  devuelve `InputBackpressure` sin descartar entrada.
-- `pty_apps.rs` (2): ida y vuelta real con `/bin/sh` y `stty size` tras resize.
-- `pty_apps_matrix.rs` (6): pruebas de humo opcionales de `less`, `vim`, `tmux`,
-  `htop`, `fzf` y `dialog`; cada una retorna pronto si la app no está en `PATH`.
-- Las pruebas PTY reales necesitan `UnixBackend` de `corvnox-platform`, `/bin/sh`,
-  `/dev/ptmx` + `/dev/pts` y `stty`; la matriz además crea un archivo temporal de
-  vim y usa sockets de `tmux`. Los plazos son de 3-10 segundos con esperas cortas.
+- Transportes: escritura/límite/backpressure en memoria, `LocalPty` con replay,
+  `SshStdio` con `/bin/sh` stdio ida/vuelta y escritura acotada.
+- Layout/persistencia: roundtrip de splits, rechazo de límites/profundidad/
+  pesos, fallbacks XDG, guardado atómico `0600`, manejo corrupto/sobresize.
+- IPC: roundtrip de framing, entradas malformadas/excesivas/no ASCII/truncadas,
+  almacén de tokens `0600` + recorte de capability, matriz de autorización,
+  auditoría acotada, payloads y casos fuzz adversarios de decoders.
+- Daemon: shell PTY en proceso detach/reattach, follow stream, denegaciones de
+  capability, handshake denegado, restauración de estado, cierre ordenado; flujo
+  CLI subproceso (`new/list/send/attach/resize/close/shutdown`).
+- Helpers: cwd/título adversarios percent/saneados, validación OSC, instalación
+  idempotente `install-shell`/`install-terminfo` en temporales, unidad systemd,
+  parseo CLI.
 
 ## Cabeceras de licencia
 
-Cada archivo fuente y de prueba empieza con
-`// SPDX-License-Identifier: GPL-3.0-or-later`. `LICENSE` es el texto completo de
-GNU GPL v3; `NOTICE` declara la concesión GPL-3.0-or-later y la nota de licencia
-de `libc`. La documentación es CC-BY-SA-4.0 salvo que se indique otra cosa.
+Cada fuente/prueba empieza con `// SPDX-License-Identifier: GPL-3.0-or-later`.
+`LICENSE` es GNU GPL v3; `NOTICE` registra la licencia y nota de `libc`; docs
+son CC-BY-SA-4.0 salvo indicación.

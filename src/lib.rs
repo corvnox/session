@@ -2,20 +2,32 @@
 
 //! UI-agnostic session host for Corvnox Terminal.
 //!
-//! This first slice provides a direct one-pane host: a real or replay PTY is
-//! pumped through `corvnox-kernel`, while keys, mouse, focus, paste and IME
-//! commits are encoded by `corvnox-input` and written back to the PTY.
+//! Provides direct one-pane PTY hosting plus Fase 2 session primitives:
+//! layout model, bounded XDG persistence, local/SSH stdio transports,
+//! versioned capability-checked IPC, a background daemon, shell integration
+//! helpers and the `corvnox-session` CLI.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+#[cfg(unix)]
+pub mod cli;
+#[cfg(unix)]
+pub mod daemon;
 mod direct;
 mod error;
 mod host;
+pub mod ipc;
+pub mod layout;
 mod pane;
+pub mod percent;
+pub mod persist;
+pub mod shell;
+pub mod transport;
 
 pub use error::SessionError;
 pub use host::SessionHost;
 pub use pane::{MAX_PENDING_INPUT_BYTES, Pane, PumpReport};
+pub use transport::{LocalPty, MemoryTransport, SshStdio, Transport, TransportKind};
 
 pub use corvnox_kernel::TerminalColors;
