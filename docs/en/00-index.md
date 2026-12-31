@@ -4,34 +4,36 @@ English | [Español](../es/00-index.md) · [Docs root](../README.md)
 
 ## Purpose
 
-UI-agnostic session host for Corvnox Terminal. It owns PTY panes, connects
-terminal bytes to `corvnox-kernel` and host input to `corvnox-input`; it never
-depends on a window system, renderer, or GPU.
+UI-agnostic session host for Corvnox Terminal: owns PTY panes, connects bytes to
+`corvnox-kernel` and input to `corvnox-input`; never depends on a window system,
+renderer or GPU.
 
-## Current milestone
+## Current milestone (Fase 2)
 
-Single crate v0.1.0 (edition 2024, MSRV 1.100, package `corvnox-session`),
-direct-mode one-pane slice:
+Single crate v0.1.0 (edition 2024, MSRV 1.100, `#![forbid(unsafe_code)]`):
 
-- `SessionHost::spawn`/`direct` and `spawn_with_config`/`direct_with_config`
-  create and own one `Pane`; `pane()`, `pane_mut()`, `into_pane()` expose it.
-- `Pane::new_with_config` accepts a kernel `TerminalConfig`; `scrollback_lines`,
-  `parser_limits` and `policy` are preserved, while `cols`/`rows` are overridden
-  by the PTY `PtySize` (each clamped to at least 1).
-- `Pane::pump` performs one bounded pass: read available PTY output (8 KiB
-  chunk, 256 KiB/pass), feed the kernel, sync input modes, queue/decode kernel
-  replies as PTY input, flush pending input and poll the child.
-- `Pane::send_key/mouse/focus/paste/ime_commit` encode via `corvnox-input`,
-  queue at most `MAX_PENDING_INPUT_BYTES` (4 MiB) and write immediately until
-  `WouldBlock`. `send_protocol_reply` queues raw reply bytes under the same cap.
-- `Pane::flush_input` retries queued writes; `resize(cols, rows)` updates PTY and
-  kernel grid; `wait()` caches child exit.
-- 18 integration tests in five files (six optional PTY app matrix tests skip if
-  the app is absent).
-- Shell integration scripts and terminfo entries live in `shell/` and
-  `terminfo/` as release assets (not linked into this crate); see 05.
-- Not yet: multiple panes/tabs/layouts, detach/reattach, persistence, IPC,
-  daemon, Kitty keyboard page state in kernel, non-blocking wait timeout.
+- Direct mode preserved: `SessionHost::spawn`/`direct`/`*_with_config*` own one
+  `Pane`; `pump`/`flush_input`/`resize`/`wait`/`kill` and input encoders keep
+  the documented bounded behavior and latency; `pump_with_output` exposes raw
+  bytes for the daemon.
+- `Transport`: `LocalPty` reuses `corvnox-platform`, `SshStdio` spawns system
+  `ssh` or a command over bounded stdio worker threads, `MemoryTransport` is
+  the in-memory fake.
+- `layout`: tabs own weighted horizontal/vertical split trees with hard bounds,
+  validated mutations and deterministic serialize/deserialize roundtrip.
+- `persist`: `/state` under `$XDG_STATE_HOME/corvnox` or
+  `$HOME/.local/state/corvnox`; atomic `0600` writes; corrupt/oversize rejected.
+- `ipc`: versioned bounded framing (`PROTOCOL_VERSION = 1`), token auth with
+  `ReadOnly`/`OwnPane`/`Control` ceiling negotiation, per-operation checks,
+  audit log and bounded payload codecs.
+- `daemon`: local Unix-socket daemon with pane ownership, bounded output ring
+  buffers, detach/reattach, follow streaming, graceful shutdown, state restore
+  and systemd user unit template/installer.
+- `cli`: binary `corvnox-session` with `daemon`, `list`, `new`, `attach`,
+  `send`, `resize`, `close`, `shutdown`, `install-shell`, `install-terminfo`,
+  `version`.
+- `shell`: sanitized OSC 133/7/9;4/2 helpers, idempotent installers and
+  `ssh-helper.sh`/remote bootstrap generation.
 
 ## Documentation map
 
@@ -46,20 +48,13 @@ direct-mode one-pane slice:
 
 ## Dependencies and direction
 
-| Crate | Source | Used for |
-|---|---|---|
-| `corvnox-kernel` | path `../kernel` | `Terminal`, `TerminalConfig`, `Screen`, `CoreEvent`, `Modes` |
-| `corvnox-input` | path `../input` | `InputEncoder`, `InputModes`, key/mouse/paste/IME encoding |
-| `corvnox-platform` | path `../platform` | `PtyBackend`, `PtyHandle`, `PtySize`, `SpawnSpec`, `ExitInfo` |
-
-The package patches `corvnox/libs` git dependencies to local
-`../libs/{types,text,vt}` so it builds without network access. Direction:
-`session` -> `kernel` -> `vt` -> `text` -> `types`; `session` also depends on
-`input`, `platform` and (transitively) `types`. No lower layer depends on
-`session`.
+`corvnox-kernel` (`../kernel`), `corvnox-input` (`../input`),
+`corvnox-platform` (`../platform`); `[patch]` maps `corvnox/libs` to
+`../libs/{types,text,vt}` for offline builds. No extra crates (no serde, toml,
+async runtime); threads + std Unix sockets only. Direction: `session` ->
+`kernel` -> `vt` -> `text` -> `types`; no lower layer depends on `session`.
 
 ## License
 
 - Code: `GPL-3.0-or-later` (`../../LICENSE`, `../../NOTICE`).
-- Documentation: `CC-BY-SA-4.0` unless stated otherwise; code snippets inherit
-  `GPL-3.0-or-later`.
+- Documentation: `CC-BY-SA-4.0` unless stated otherwise.

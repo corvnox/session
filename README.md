@@ -1,65 +1,82 @@
 # corvnox-session
 
-UI-agnostic session host for Corvnox Terminal. The first slice is direct mode:
-one PTY pane wired to `corvnox-kernel` for screen/parsing/modes/replies and to
-`corvnox-input` for key, mouse, focus, paste and IME encoding.
+UI-agnostic session host for Corvnox Terminal. Direct mode wires one PTY pane to
+`corvnox-kernel` (screen/parsing/modes/replies) and `corvnox-input` (key, mouse,
+focus, paste, IME encoding). Fase 2 adds layouts, XDG persistence, transports,
+a versioned capability-checked IPC daemon, a CLI client and install helpers.
 
 ## Layout (RFMT)
 
-- `src/pane.rs` — `Pane`, bounded pending input, input methods, kernel mode
-  synchronization.
-- `src/direct.rs` — bounded `pump`, `flush_input`, `resize`, `wait`.
-- `src/host.rs` — `SessionHost` direct-mode constructor and pane ownership.
-- `src/error.rs` — typed `SessionError`.
-- `tests/` — replay direct contracts, blocked-PTY backpressure, shell PTY
-  integration (input roundtrip + resize), and optional `less`/`vim`/`tmux`/`htop`/`fzf`/`dialog` PTY matrix tests.
-- `shell/` — opt-in Bash, zsh, fish, Nushell and PowerShell integration
-  scripts (sanitized OSC 7/133/9;4 and title helper) plus `ssh-helper.sh`.
-- `terminfo/` — `corvnox.ti` and `xterm-corvnox.ti` sources (xterm-256color
-  baseline plus truecolor/undercurl) and `install.sh` for local/remote install.
-- `.github/workflows/ci.yml` — fmt, clippy and test gates on `ubuntu-latest`.
+- `src/pane/`, `src/direct/`, `src/host.rs` — direct-mode `Pane`, bounded pump,
+  input encoding, resize/wait/kill and `SessionHost`.
+- `src/transport/` — `Transport` trait, `LocalPty`, bounded `SshStdio` base
+  (`ssh`/command stdio with worker threads) and `MemoryTransport` fake.
+- `src/layout/` — tabs -> horizontal/vertical weighted split tree, validation
+  bounds, mutations and line codec (`serialize`/`deserialize` roundtrip).
+- `src/persist/` — `SessionPaths` under `$XDG_STATE_HOME/corvnox` (fallback
+  `$HOME/.local/state/corvnox`), atomic `0600` writes, bounded read, corrupt/
+  oversize rejection.
+- `src/ipc/` — `PROTOCOL_VERSION = 1`, bounded framing, handshake/token auth,
+  per-client `ReadOnly`/`OwnPane`/`Control` capabilities, audit log, typed
+  payloads and `IpcClient`.
+- `src/daemon/` — background Unix-socket daemon owning panes/layout/output
+  ring buffers, detach/reattach, follow streaming, graceful shutdown, systemd
+  user unit template/installer and state restore.
+- `src/shell/` — sanitized OSC 7/133/9;4/2 helpers, embedded `shell/` and
+  `terminfo/` installers (idempotent, bounded, no root) and SSH bootstrap
+  script generation.
+- `src/cli/` + `src/bin/corvnox-session/` — CLI: `daemon`, `list`, `new`,
+  `attach`, `send`, `resize`, `close`, `shutdown`, `install-shell [dir]`,
+  `install-terminfo [dir]`, `version`.
+- `src/percent/` — bounded percent encode/decode used by OSC/layout/IPC.
+- `tests/` — existing direct/config/backpressure/PTY tests plus transport,
+  layout, persistence, IPC protocol/auth/fuzz, daemon in-process/subprocess,
+  CLI, shell and systemd tests.
+- `shell/`, `terminfo/` — release assets (also embedded for install helpers).
 
 ## Build and test
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
-Single-crate repo: `Cargo.toml`, `src/` and `tests/` at the repository root;
-package name `corvnox-session`. Dependencies: `corvnox-kernel`, `corvnox-input`
-and `corvnox-platform` via local staging paths. The package patches
-`corvnox/libs` git dependencies to `../libs/{types,text,vt}` for offline builds.
+Single crate, edition 2024, MSRV 1.100, `#![forbid(unsafe_code)]`. No new crate
+dependencies: protocol, layout and state codecs are custom bounded formats.
+Local staging patches map `corvnox/libs` to `../libs/{types,text,vt}`.
+
+## CLI quick start
+
+```sh
+corvnox-session --state-dir /tmp/state daemon &
+corvnox-session --state-dir /tmp/state new --program /bin/sh
+corvnox-session --state-dir /tmp/state send 1 "printf 'hi\n'"
+corvnox-session --state-dir /tmp/state list
+corvnox-session --state-dir /tmp/state attach 1
+corvnox-session --state-dir /tmp/state close 1
+corvnox-session --state-dir /tmp/state shutdown
+```
+
+Socket and auth token file live in the state directory (`session.sock`,
+`auth.tokens`; socket mode `0600`, token file `0600`, state `session.state`
+mode `0600`). The daemon listens locally only and checks capabilities per
+operation; control tokens are required for remote mutations and shutdown.
 
 ## Shell integration and terminfo
 
-Source the script for your shell (see
-[05-shell-integration](docs/en/05-shell-integration.md) and
-[05-shell-integration ES](docs/es/05-shell-integration.md) for hooks and
-helpers):
+Install scripts or compile terminfo without root:
 
 ```sh
-. shell/bash.sh          # ~/.bashrc   (bash 4.4+)
-. shell/zsh.zsh          # ~/.zshrc
-source shell/fish.fish   # config.fish
-source shell/nushell.nu  # config.nu
-. shell/pwsh.ps1         # $PROFILE
+corvnox-session install-shell [dir]     # default $XDG_CONFIG_HOME/corvnox/shell
+corvnox-session install-terminfo [dir]  # default $TERMINFO or ~/.terminfo
+. shell/bash.sh                         # ~/.bashrc (bash 4.4+)
+terminfo/install.sh --remote USER@HOST  # compile here, copy to remote ~/.terminfo
+shell/ssh-helper.sh --with-scripts --no-launch USER@HOST
 ```
 
-Compile/install terminfo locally with `terminfo/install.sh` (writes
-`~/.terminfo` or `--dest DIR`; `tic -x` + `infocmp` verified). For SSH hosts:
-
-```sh
-terminfo/install.sh --remote USER@HOST   # compile here, copy compiled files
-shell/ssh-helper.sh --no-launch USER@HOST
-TERM=xterm-corvnox ssh -t USER@HOST
-```
-
-`ssh-helper.sh --with-scripts` also copies the shell scripts to
-`REMOTE:~/.config/corvnox/shell/` (never edits rc files; no sudo; host argument
-validated). The remote needs the compiled terminfo entry because ssh sends the
-client `TERM` in the pty request.
+Systemd user unit template and installer live in library
+`daemon::SYSTEMD_UNIT_TEMPLATE` / `daemon::install_systemd_unit`.
 
 ## Documentation
 

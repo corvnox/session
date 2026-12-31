@@ -4,7 +4,7 @@ English | [Español](../es/05-shell-integration.md)
 
 ## Shell integration scripts
 
-`shell/` ships opt-in scripts that emit sanitized terminal escape sequences:
+`shell/` ships opt-in scripts that emit sanitized escape sequences:
 
 | Shell | File | Hooks / notes |
 |---|---|---|
@@ -14,81 +14,80 @@ English | [Español](../es/05-shell-integration.md)
 | Nushell | `nushell.nu` | `pre_prompt`/`pre_execution` hooks; source from `config.nu`. |
 | PowerShell | `pwsh.ps1` | `prompt` wrapper + PSReadLine Enter handler; dot-source from `$PROFILE`. |
 
-Each script emits:
+Each script emits OSC 7 (`file://<host><percent-encoded cwd>` keeping `/` and
+`A-Za-z0-9._~/-`, encoding other bytes `%XX`), OSC 133 (`A`/`B`/`C`/`D;exit`),
+OSC 9;4 progress only when requested and cleared on completion, and optional
+OSC 2 titles stripped of C0/DEL and bidi controls (U+202A–U+202E,
+U+2066–U+2069) truncated to 256 chars. Hosts are restricted to `[A-Za-z0-9.-]`
+(fallback `localhost`). Optional helpers: bash/zsh/fish `corvnox_progress
+<0-3> <0-100>` and `corvnox_title "text"`; Nushell `corvnox-progress`/
+`corvnox-title`; PowerShell `Corvnox-Progress`/`Corvnox-Title`. Invalid values
+fail/exit 2 without emitting.
 
-- **OSC 7**: `file://<host><percent-encoded cwd>` on prompt, keeping `/` and
-  encoding every other byte outside `A-Za-z0-9._~/-` as `%XX`.
-- **OSC 133**: `A` prompt start, `B` prompt end, `C` command start, and
-  `D;<exit>` command finished (status validated as an integer).
-- **OSC 9;4**: progress only when requested; cleared (`0`) on completion.
-- **OSC 2 title**: optional helper, stripped of C0/DEL controls and bidi
-  controls (U+202A–U+202E, U+2066–U+2069), truncated to 256 characters.
+## Rust helpers
 
-Untrusted host, cwd and title values never reach an OSC payload raw: the host
-is restricted to `[A-Za-z0-9.-]` (fallback `localhost`), cwd is
-percent-encoded, and titles are stripped. Source scripts after prompt
-configuration; prompt wrappers can be lost if a theme rewrites
-`PS1`/`PROMPT`/`PROMPT_INDICATOR` later (zsh refreshes its marker on `precmd`).
+`corvnox_session::shell` exposes the same guarantees for hosts/tests:
+`percent_path`, `sanitize_host`, `sanitize_title`, `osc7`, `osc133`,
+`osc133_finished`, `osc94`, `osc_title`, `validate_ssh_host`,
+`remote_attach_argv`, `remote_bootstrap_script` and `ssh_helper_source`.
+Adversarial cwd/title tests assert no raw ESC/BEL/control chars leak into OSC
+payloads and that invalid status/progress values return errors.
 
-### Optional helpers
+## Install helpers (no root)
 
-| Shell | Progress (OSC 9;4) | Title (OSC 2) |
-|---|---|---|
-| bash/zsh | `corvnox_progress <0-3> <0-100>` | `corvnox_title "text"` |
-| fish | `corvnox_progress <0-3> <0-100>` | `corvnox_title "text"` |
-| Nushell | `corvnox-progress <0-3> <0-100>` | `corvnox-title "text"` |
-| PowerShell | `Corvnox-Progress -State <0-3> -Percent <0-100>` | `Corvnox-Title "text"` |
+```sh
+# Defaults: $XDG_CONFIG_HOME/corvnox/shell and $TERMINFO or ~/.terminfo
+corvnox-session install-shell [dir]
+corvnox-session install-terminfo [dir]
+```
 
-States: `0` clear, `1` normal, `2` error, `3` indeterminate; progress is
-`0-100`. Invalid values return an error/exit 2 and emit nothing.
+`install-shell` writes the embedded bash/zsh/fish/nushell/PowerShell and
+`ssh-helper.sh` assets atomically, skips unchanged files, bounds total size
+and refuses system destinations (`/etc`, `/usr`, `/bin`, `/sbin`, `/boot`,
+`/lib*`, `/dev`, `/proc`, `/sys`, `/root`). `install-terminfo` writes
+`corvnox.ti`/`xterm-corvnox.ti` and invokes `tic -x -o <dir>` per file when
+`tic` is on `PATH`; absent `tic` leaves the sources installed with a note.
+Both are idempotent and report `installed`/`unchanged` lines.
 
 ## Terminfo sources
 
 `terminfo/corvnox.ti` and `terminfo/xterm-corvnox.ti` define entries based on
 `xterm-256color` (ncurses), adding `RGB`/`Tc` truecolor, `setrgbf`/`setrgbb`,
 underline styles (`Smulx`), underline colors (`Setulc`/`setal`) and inheriting
-`xterm-256color` capabilities such as OSC 52 (`Ms`). Compile with `tic -x`;
-compiled binary files are not committed.
+`xterm-256color` capabilities such as OSC 52 (`Ms`). The shell scripts
+`terminfo/install.sh` remain available (local `--dest` or `--remote`).
 
 ```sh
-# Compile and install locally into ~/.terminfo (or $TERMINFO, or --dest DIR)
 terminfo/install.sh
-
-# Verify
 infocmp -x corvnox
 infocmp -x xterm-corvnox
 ```
 
-Use `TERM=corvnox` or `TERM=xterm-corvnox` for new sessions. Choose one name
-in the terminal profile/shell startup; the entries are otherwise identical.
-
-## SSH hosts
-
-The remote host needs the compiled entry because ssh sends the client `TERM`
-in the pty request. Install it without requiring `tic` on the remote:
+## SSH hosts and daemon integration
 
 ```sh
 # Compile locally, copy compiled files to REMOTE:~/.terminfo via ssh + tar
 terminfo/install.sh --remote USER@HOST
 
-# Or use the helper (installs, then launches with TERM=xterm-corvnox)
+# Helper installs terminfo, optionally copies scripts (never edits rc files)
 shell/ssh-helper.sh --no-launch USER@HOST
 shell/ssh-helper.sh --term corvnox USER@HOST
-
-# Copy shell integration scripts too (not rc files), then launch manually
 shell/ssh-helper.sh --with-scripts --no-launch USER@HOST
-TERM=xterm-corvnox ssh -t USER@HOST
 ```
 
-`ssh-helper.sh --with-scripts` copies scripts to
-`REMOTE:~/.config/corvnox/shell/`; source them from the remote rc yourself.
-Both helpers validate `USER@HOST` (no leading `-`, no whitespace), do not use
-sudo, never edit rc files and only write `~/.terminfo` (plus the optional
-script directory). Review the scripts and only target hosts you trust.
+`ssh-helper.sh` validation: `USER@HOST` must not start with `-` or contain
+whitespace; no sudo, no rc edits; writes only `~/.terminfo` (plus optional
+`~/.config/corvnox/shell`). `remote_bootstrap_script(host, term)` generates a
+minimal `TERM=<term> ssh -t -- <host>` script after the same validation;
+`SshStdio::ssh` uses system `ssh -T` as a bounded stdio transport base for
+remote attach. `daemon::install_systemd_unit(Some(dir))` writes
+`corvnox-session.service` from `SYSTEMD_UNIT_TEMPLATE` (default path
+`$XDG_CONFIG_HOME/systemd/user` or `~/.config/systemd/user`).
 
 ## Boundaries
 
-Scripts and terminfo files are release assets; they are not linked into the
-`corvnox-session` library and do not change session/PTY behavior. Terminal
-support for OSC 7/9;4/133 and the added terminfo capabilities determines what
-is visible.
+Scripts and terminfo files are release assets embedded into the crate for
+install helpers; terminal support for OSC 7/9;4/133 and added terminfo
+capabilities determines what is visible. The SSHD helper never stores
+passwords or private keys and performs no host-key auto-acceptance; review
+scripts and only target trusted hosts.

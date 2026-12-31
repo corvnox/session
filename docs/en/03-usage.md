@@ -2,8 +2,8 @@
 
 English | [Español](../es/03-usage.md)
 
-In local staging, depend on the sibling checkouts; `corvnox-session` patches
-`corvnox/libs` to local `../libs/{types,text,vt}`:
+In local staging, depend on sibling checkouts; `[patch]` maps `corvnox/libs` to
+`../libs/{types,text,vt}`:
 
 ```toml
 [dependencies]
@@ -33,66 +33,65 @@ host.pane_mut()
 assert_eq!(backend.written(), b"\x1bOA");
 ```
 
-`pane()` exposes the kernel screen/terminal for rendering; `pane_mut()` drives
-`pump`, input and resize. `take_events()` drains queued `CoreEvent`s.
+`pane()` exposes the kernel screen/terminal; `pane_mut()` drives `pump`, input,
+`resize`, `wait` and `kill`. `pump_with_output(&mut raw)` returns raw PTY bytes
+for streaming while preserving bounded 256 KiB/pass behavior. Direct mode keeps
+local PTY latency (no extra buffering).
 
-## Real PTY shell roundtrip
-
-```rust
-use corvnox_platform::{PtySize, SpawnSpec, UnixBackend};
-use corvnox_session::SessionHost;
-let spec = SpawnSpec::new("/bin/sh")
-    .arg("-c")
-    .arg("IFS= read -r line; printf 'got:%s\\n' \"$line\"")
-    .size(PtySize::new(24, 80));
-let mut host = SessionHost::direct(&UnixBackend::new(), spec).expect("host");
-host.pane_mut().send_paste("hola\n").expect("paste");
-let exit = host.pane_mut().wait().expect("wait");
-assert!(exit.success());
-let report = host.pane_mut().pump().expect("pump");
-assert!(report.eof);
-```
-
-`pump` is bounded (256 KiB of output per call). In a UI loop, call it
-repeatedly until `report.output_budget_exhausted` is false and `WouldBlock` is
-reached; kernel protocol replies are queued and flushed automatically as PTY
-input. `send_mouse` and `send_focus` return `Ok(false)` when kernel modes do
-not request reporting.
-
-## Terminal configuration and resize
+## Transports
 
 ```rust
-use corvnox_kernel::TerminalConfig;
-use corvnox_platform::{PtySize, ReplayBackend, SpawnSpec};
-use corvnox_session::SessionHost;
-let backend = ReplayBackend::new();
-let spec = SpawnSpec::new("replay").size(PtySize::new(3, 20));
-let mut config = TerminalConfig::new(1, 1);
-config.scrollback_lines = 5;
-config.policy.decrqcra = true;
-let mut host = SessionHost::direct_with_config(&backend, spec, config).expect("host");
-host.pane_mut().pump().expect("pump");
-let screen = host.pane().screen().size();
-assert_eq!((screen.cols, screen.rows), (20, 3)); // PTY size wins
-assert_eq!(host.pane().screen().scrollback_len(), 5);
-host.pane_mut().resize(30, 10).expect("resize");
-assert_eq!(host.pane().size(), PtySize::new(10, 30));
+use corvnox_session::transport::{LocalPty, SshStdio};
+use corvnox_session::Transport;
 ```
 
-`TerminalConfig::cols`/`rows` are ignored in favor of the PTY size; every other
-config field is preserved, including across `resize`.
+`LocalPty::spawn(&backend, &spec)` wraps the platform PTY; `SshStdio::ssh(
+"user@host", Some("sh"))` or `SshStdio::command("prog", &args)` runs a child
+over bounded stdio pipes (1 MiB output ring, 256 KiB input queue). Both are
+`PtyHandle` + `Transport` and work with `Pane::new`.
 
-## Backpressure and errors
+## CLI and daemon
 
-`SessionError` has `Pty(PtyError)`, `Input(InputError)` and
-`InputBackpressure { limit }`. `MAX_PENDING_INPUT_BYTES` is `4 * 1024 * 1024`.
-When a PTY cannot accept writes, user input and kernel replies queue up to that
-bound; the next enqueue returns `SessionError::InputBackpressure` and leaves
-queued bytes intact until `flush_input` or `pump` retries them. Empty input
-produces no write.
+```sh
+corvnox-session --state-dir /tmp/state daemon &
+corvnox-session --state-dir /tmp/state new --cols 100 --rows 30 --program /bin/sh
+corvnox-session --state-dir /tmp/state list
+corvnox-session --state-dir /tmp/state send 1 "printf 'hi\n'"
+corvnox-session --state-dir /tmp/state attach 1          # snapshot
+corvnox-session --state-dir /tmp/state attach 1 --follow # stream events
+corvnox-session --state-dir /tmp/state resize 1 120 40
+corvnox-session --state-dir /tmp/state close 1
+corvnox-session --state-dir /tmp/state shutdown
+corvnox-session version                                  # version + protocol
+```
 
-## Behavioral notes
+`--socket` and `--token` override IPC paths for clients; default paths live
+under `$XDG_STATE_HOME/corvnox` (`session.sock`, `auth.tokens`, `session.state`).
+`send` appends a newline unless `--raw`; `attach --offset N --max N` selects a
+bounded snapshot. Closing a client detaches; panes and bounded output remain in
+the daemon for reattach/restore after restart.
 
-- `Pane` is UI-agnostic: no window, renderer or GPU dependency and no `unsafe`.
-- PTY EOF and child exit are reported separately (`PumpReport::eof`, `exit`);
-  `wait()` caches the exit. Kernel replies use the same bounded input queue.
+## Rust IPC client
+
+`IpcClient::connect(socket, token, requested_cap)` authenticates via
+`TokenStore` and exposes `list/new_pane/send_input/resize/close/read_output/
+attach/shutdown/read_event`. `NewSpec` carries `cols`, `rows`, `program` and
+`args`; `read_output`/`attach` return `OutputChunk { offset, next, dropped,
+bytes }`.
+
+Capabilities: read-only can list/read/attach; own-pane can act only on panes it
+owned and spawn new ones; control covers all panes and shutdown. Requested
+capability is clamped to the token ceiling and reported in `granted_capability`.
+
+## Shell helpers and install
+
+```rust
+use corvnox_session::shell::{osc7, osc94};
+assert_eq!(osc7("host", "/tmp/a b"), "\u{1b}]7;file://host/tmp/a%20b\u{7}");
+assert!(osc94(2, 50).is_ok());
+```
+
+`corvnox-session install-shell [dir]` writes embedded bash/zsh/fish/nushell/
+PowerShell/ssh-helper scripts to `$XDG_CONFIG_HOME/corvnox/shell` (or `dir`),
+idempotently and without root; `install-terminfo [dir]` writes `.ti` sources and
+compiles with `tic` when available.
